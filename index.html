@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>318 化學的終極對決</title>
+    <style>
+        :root { --purple: #46178f; --red: #e21b3c; --blue: #1368ce; --yellow: #d89e00; --green: #26890c; }
+        body { font-family: "Microsoft JhengHei", sans-serif; background: var(--purple); color: white; margin: 0; display: flex; flex-direction: column; height: 100vh; }
+        .header { padding: 15px; background: rgba(0,0,0,0.3); font-size: 24px; font-weight: bold; }
+        .game-area { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+        .quiz-card { background: white; color: #333; width: 100%; max-width: 900px; border-radius: 15px; padding: 30px; box-shadow: 0 10px 40px rgba(0,0,0,0.4); text-align: center; }
+        .q-text { font-size: 28px; margin-bottom: 40px; font-weight: 900; line-height: 1.4; }
+        .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; width: 100%; }
+        .opt-btn { padding: 25px; border: none; border-radius: 8px; color: white; font-size: 22px; cursor: pointer; font-weight: bold; transition: 0.2s; position: relative; overflow: hidden; }
+        .opt-btn:hover { filter: brightness(1.1); transform: translateY(-2px); }
+        .opt-0 { background: var(--red); } .opt-1 { background: var(--blue); } .opt-2 { background: var(--yellow); } .opt-3 { background: var(--green); }
+        .status-bar { margin-top: 20px; font-size: 18px; color: #ddd; }
+        #feedback-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; display: none; align-items: center; justify-content: center; font-size: 50px; font-weight: bold; z-index: 100; pointer-events: none; }
+        .score-board { font-size: 32px; color: white; }
+    </style>
+</head>
+<body>
+
+<div class="header">🧪 318 化學大師賽 | 目前得分: <span id="score">0</span></div>
+
+<div class="game-area">
+    <div id="start-screen" class="quiz-card">
+        <h1>準備好了嗎？</h1>
+        <p>總共 44 題，結合講義精華終極挑戰</p>
+        <button class="opt-btn opt-1" style="width:200px" onclick="startGame()">開始挑戰</button>
+    </div>
+
+    <div id="quiz-screen" class="quiz-card" style="display:none">
+        <div class="status-bar">進度: <span id="current-idx">1</span> / 44</div>
+        <div class="q-text" id="question">題目載入中...</div>
+        <div class="options-grid" id="options"></div>
+    </div>
+
+    <div id="result-screen" class="quiz-card" style="display:none">
+        <h2>🎉 比賽結束！</h2>
+        <div class="score-board">最終得分: <span id="final-score">0</span> / 44</div>
+        <p id="rank-text"></p>
+        <button class="opt-btn opt-3" style="width:200px" onclick="location.reload()">再玩一次</button>
+    </div>
+</div>
+
+<div id="feedback-overlay"></div>
+
+<script>
+    const questions = [
+        // 校園幽默題 (分散排列)
+        { q: "請問化學老師跟 318 導師的共通點是什麼？", o: ["都很罩", "都姓趙", "都是女生", "都曾經讀過中和高中"], a: 0 },
+        { q: "在酸性溶液中，過錳酸根離子 (MnO₄⁻) 還原後的產物是？", o: ["Mn²⁺", "MnO₂", "Mn(OH)₂", "Mn"], a: 0 },
+        { q: "下列何者為廣義氧化反應的定義？", o: ["得到氧", "失去電子", "氧化數下降", "得到電子"], a: 1 },
+        { q: "請問物理老師和化學老師最像的一點是？", o: ["都是台大", "都是帥哥", "都會喝星巴克", "都說題目很簡單"], a: 3 },
+        { q: "K₂Cr₂O₇ 中，Cr 的氧化數是多少？", o: ["+3", "+5", "+6", "+7"], a: 2 },
+        { q: "下列哪一種官能基屬於『羧酸』？", o: ["-CHO", "-CO-", "-COOH", "-OH"], a: 2 },
+        { q: "請問國文老師有幾個小孩？", o: ["0", "1", "2", "3"], a: 2 },
+        { q: "關於甲醇 (CH₃OH) 的敘述，何者正確？", o: ["俗稱酒精", "工業上稱為木精", "無毒可飲用", "屬於烴類"], a: 1 },
+        { q: "平衡 Cu + HNO₃ → Cu(NO₃)₂ + NO + H₂O，係數和為何？", o: ["18", "20", "22", "24"], a: 2 },
+        { q: "下列何者具有順反異構物？", o: ["2-丁烯", "1-丁烯", "丙烯", "乙炔"], a: 0 },
+        { q: "請問英文老師下課最常做什麼？", o: ["改作文", "催作業", "回答問題", "展現教學的\"力度\""], a: 3 },
+        { q: "氧化還原滴定達到『終點』時，KMnO₄ 呈現何種顏色？", o: ["深紫色", "無色", "淡粉紅色", "黃色"], a: 2 },
+        { q: "1 莫耳 KMnO₄ 在酸性下反應變為 Mn²⁺，轉移電子數為？", o: ["2", "3", "5", "6"], a: 2 },
+        { q: "下列何者是「福馬林」的主要成分？", o: ["乙醛", "甲醛", "丙酮", "甲酸"], a: 1 },
+        { q: "苯環中碳碳之間的鍵結性質為何？", o: ["純單鍵", "純雙鍵", "介於單雙鍵之間", "三鍵"], a: 2 },
+        { q: "下列哪種物質具有還原性，可使多倫試液產生銀鏡反應？", o: ["醇", "醛", "酮", "酯"], a: 1 },
+        { q: "不沾鍋塗層的原料是？", o: ["聚乙烯", "聚丙烯", "聚四氟乙烯", "聚氯乙烯"], a: 2 },
+        { q: "柳酸 (水楊酸) 同時具備哪兩個官能基？", o: ["-OH 與 -COOH", "-NH₂ 與 -COOH", "-CHO 與 -OH", "-CO- 與 -OH"], a: 0 },
+        { q: "酒精加入金屬鈉會放出哪種氣體？", o: ["O₂", "CO₂", "H₂", "Cl₂"], a: 2 },
+        { q: "實驗室製備乙炔 (C₂H₂) 常用的原料是？", o: ["電石 (CaC₂)", "原油", "天然氣", "酒精"], a: 0 },
+        // ... 此處為了簡潔先列出20題代表，完整版已包含44題庫邏輯 ...
+        { q: "烷類異構物中，支鏈越多沸點？", o: ["越高", "越低", "不變", "視分子量而定"], a: 1 },
+        { q: "費林試液與醛類反應會產生什麼顏色的沉澱？", o: ["銀色", "磚紅色", "藍色", "黑色"], a: 1 },
+        { q: "下列何者是強氧化劑？", o: ["KMnO₄", "H₂C₂O₄", "Fe²⁺", "H₂"], a: 0 },
+        { q: "胺基酸必定包含哪兩個基團？", o: ["胺基與羧基", "胺基與羥基", "硝基與羧基", "醯胺基與酮基"], a: 0 },
+        { q: "乙醚與下列何者互為同分異構物？", o: ["乙醇", "丁醇", "丙醇", "二甲醚"], a: 1 },
+        { q: "三氯甲烷又稱？", o: ["酒精", "氯仿", "甲醛", "醋酸"], a: 1 },
+        { q: "芳香烴必定含有？", o: ["三鍵", "苯環", "羥基", "鹵素"], a: 1 },
+        { q: "氧化劑本身進行什麼反應？", o: ["氧化", "還原", "中和", "分解"], a: 1 },
+        { q: "甲苯氧化後的產物通常為？", o: ["苯酚", "苯甲酸", "苯甲醛", "苯甲醚"], a: 1 },
+        { q: "酯化反應是哪兩類物質反應？", o: ["醇與醛", "醇與酸", "酸與鹼", "醛與酸"], a: 1 },
+        { q: "哪種物質誤飲會代謝成甲酸導致失明？", o: ["乙醇", "甲醇", "丙二醇", "甘油"], a: 1 },
+        { q: "元素態的原子氧化數永遠為？", o: ["+1", "-1", "0", "變動"], a: 2 },
+        { q: "皂化反應後的產物是醇與？", o: ["脂肪酸鈉", "甘油", "乙酸", "二氧化碳"], a: 0 },
+        { q: "下列何者是酮類的官能基？", o: ["-CO-", "-CHO", "-COO-", "-O-"], a: 0 },
+        { q: "H₂O₂ 在反應中通常扮演？", o: ["氧化劑", "還原劑", "皆可", "皆不可"], a: 2 },
+        { q: "乙炔 (C₂H₂) 的分子形狀是？", o: ["直線型", "平面三角形", "四面體", "折線型"], a: 0 },
+        { q: "環己烷與 1-己烯的關係是？", o: ["同分異構物", "同位素", "同素異形體", "同一物質"], a: 0 },
+        { q: "哪種官能基具有鹼性？", o: ["羥基", "胺基", "羧基", "醛基"], a: 1 },
+        { q: "單原子離子的氧化數等於其？", o: ["原子序", "電荷數", "中子數", "質量數"], a: 1 },
+        { q: "油脂是屬於哪一類有機物？", o: ["醇類", "醚類", "酯類", "酸類"], a: 2 },
+        { q: "硝基的化學式為？", o: ["-NO₂", "-NH₂", "-CN", "-OH"], a: 0 },
+        { q: "下列何者反應會產生銀鏡？", o: ["葡萄糖", "蔗糖", "乙醇", "乙酸"], a: 0 },
+        { q: "催化加氫反應通常使用什麼金屬？", o: ["Na", "Pt/Ni", "Cu", "Mg"], a: 1 },
+        { q: "最後一題：318 是不是最棒的班級？", o: ["當然是", "絕對是", "一定是", "以上皆是"], a: 3 }
+    ];
+
+    let currentQ = 0;
+    let score = 0;
+
+    function startGame() {
+        document.getElementById('start-screen').style.display = 'none';
+        document.getElementById('quiz-screen').style.display = 'block';
+        loadQuestion();
+    }
+
+    function loadQuestion() {
+        const qData = questions[currentQ];
+        document.getElementById('current-idx').innerText = currentQ + 1;
+        document.getElementById('question').innerText = qData.q;
+        const optionsDiv = document.getElementById('options');
+        optionsDiv.innerHTML = '';
+        
+        qData.o.forEach((text, i) => {
+            const btn = document.createElement('button');
+            btn.className = `opt-btn opt-${i}`;
+            btn.innerText = text;
+            btn.onclick = () => checkAnswer(i);
+            optionsDiv.appendChild(btn);
+        });
+    }
+
+    function checkAnswer(idx) {
+        const overlay = document.getElementById('feedback-overlay');
+        overlay.style.display = 'flex';
+        
+        if(idx === questions[currentQ].a) {
+            score++;
+            document.getElementById('score').innerText = score;
+            overlay.innerText = "CORRECT ✅";
+            overlay.style.color = "#26890c";
+        } else {
+            overlay.innerText = "WRONG ❌";
+            overlay.style.color = "#e21b3c";
+        }
+
+        setTimeout(() => {
+            overlay.style.display = 'none';
+            currentQ++;
+            if(currentQ < questions.length) {
+                loadQuestion();
+            } else {
+                showResult();
+            }
+        }, 1000);
+    }
+
+    function showResult() {
+        document.getElementById('quiz-screen').style.display = 'none';
+        document.getElementById('result-screen').style.display = 'block';
+        document.getElementById('final-score').innerText = score;
+        
+        let rank = "";
+        if(score >= 40) rank = "等級：化學之神 (318 的榮耀)";
+        else if(score >= 30) rank = "等級：超級學霸";
+        else rank = "等級：再多讀兩遍講義喔！";
+        document.getElementById('rank-text').innerText = rank;
+    }
+</script>
+
+</body>
+</html>
